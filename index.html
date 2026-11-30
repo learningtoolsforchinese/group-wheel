@@ -1,0 +1,435 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Group Wheel</title>
+<!-- Author: Lun Sovathana -->
+<style>
+  :root {
+    --bg: #f4f5f9; --card: #ffffff; --text: #1d2033; --muted: #6b7088;
+    --line: #e2e4ee; --accent: #5b5bf0; --accent-text: #ffffff; --shadow: 0 2px 10px rgba(20,22,50,.07);
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #14151f; --card: #1e2030; --text: #eceef8; --muted: #9a9fb8;
+      --line: #32354d; --accent: #7a7aff; --accent-text: #10111a; --shadow: 0 2px 10px rgba(0,0,0,.4);
+    }
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--text);
+    font: 15px/1.45 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+  header { padding: 18px 16px 4px; max-width: 1200px; margin: 0 auto; }
+  header h1 { margin: 0; font-size: 24px; }
+  header p { margin: 2px 0 0; color: var(--muted); }
+  main { max-width: 1200px; margin: 0 auto; padding: 12px 16px 40px;
+    display: grid; grid-template-columns: minmax(0,1fr) minmax(0,1fr); gap: 16px; align-items: start; }
+  @media (max-width: 860px) { main { grid-template-columns: 1fr; } }
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: 14px;
+    padding: 16px; box-shadow: var(--shadow); margin-bottom: 16px; }
+  .card h2 { margin: 0 0 10px; font-size: 16px; }
+  textarea, select, input[type=number] { width: 100%; font: inherit; color: var(--text);
+    background: var(--bg); border: 1px solid var(--line); border-radius: 8px; padding: 8px 10px; }
+  textarea { min-height: 150px; resize: vertical; }
+  .row { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; margin-top: 10px; }
+  .row > label { display: flex; align-items: center; gap: 6px; color: var(--muted); }
+  .row .grow { flex: 1; min-width: 120px; }
+  button { font: inherit; cursor: pointer; border-radius: 8px; border: 1px solid var(--line);
+    background: var(--card); color: var(--text); padding: 8px 14px; }
+  button:hover { border-color: var(--accent); }
+  button.primary { background: var(--accent); color: var(--accent-text); border-color: var(--accent); font-weight: 600; }
+  button:disabled { opacity: .5; cursor: not-allowed; }
+  .muted { color: var(--muted); font-size: 13px; }
+  .seg { display: inline-flex; border: 1px solid var(--line); border-radius: 8px; overflow: hidden; }
+  .seg button { border: 0; border-radius: 0; background: transparent; padding: 6px 12px; }
+  .seg button.on { background: var(--accent); color: var(--accent-text); }
+  .groups { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 10px; }
+  .group { border: 1px solid var(--line); border-top: 5px solid var(--c); border-radius: 10px; padding: 10px 12px; }
+  .group.active { outline: 2px solid var(--c); }
+  .group h3 { margin: 0 0 6px; font-size: 14px; display: flex; justify-content: space-between; align-items: center; gap: 6px; }
+  .group ul { margin: 0; padding: 0; list-style: none; }
+  .group li { padding: 2px 0; display: flex; align-items: center; gap: 6px; }
+  .group li span { flex: 1; min-width: 0; word-break: break-word; }
+  .group li.leader { font-weight: 700; }
+  .group li.leader span::before { content: "👑 "; }
+  .group button { padding: 3px 9px; font-size: 12px; }
+  .group button.remove { border: 0; background: transparent; color: var(--muted); padding: 0 5px; font-size: 13px; }
+  .group button.remove:hover { color: #ef5350; }
+  .wheel-wrap { position: relative; width: 100%; max-width: 480px; margin: 0 auto; aspect-ratio: 1; }
+  canvas { width: 100%; height: 100%; display: block; }
+  .pointer { position: absolute; top: -4px; left: 50%; transform: translateX(-50%); width: 0; height: 0;
+    border-left: 14px solid transparent; border-right: 14px solid transparent; border-top: 30px solid var(--text);
+    filter: drop-shadow(0 2px 2px rgba(0,0,0,.35)); pointer-events: none; }
+  .hub { position: absolute; inset: 0; margin: auto; width: 74px; height: 74px; border-radius: 50%;
+    background: var(--card); border: 3px solid var(--text); font-weight: 700; padding: 0; }
+  .hub:hover { border-color: var(--accent); }
+  .history { margin: 0; padding-left: 20px; max-height: 170px; overflow: auto; }
+  .empty { color: var(--muted); text-align: center; padding: 18px 0; }
+  .overlay { position: fixed; inset: 0; background: rgba(10,11,25,.55); display: none;
+    align-items: center; justify-content: center; z-index: 10; padding: 16px; }
+  .overlay.show { display: flex; }
+  .modal { background: var(--card); border-radius: 16px; padding: 28px 32px; text-align: center; max-width: 420px; width: 100%;
+    animation: pop .25s ease-out; }
+  .modal .who { font-size: 34px; font-weight: 800; margin: 8px 0 4px; word-break: break-word; }
+  .modal .sub { color: var(--muted); margin-bottom: 18px; }
+  @keyframes pop { from { transform: scale(.8); opacity: 0; } to { transform: scale(1); opacity: 1; } }
+  footer { text-align: center; color: var(--muted); font-size: 12px; padding-bottom: 20px; }
+</style>
+</head>
+<body>
+<header>
+  <h1>🎡 Group Wheel</h1>
+  <p>Split students into random groups, then spin the wheel to pick from everyone or from each group.</p>
+</header>
+
+<main>
+  <!-- LEFT: setup + groups -->
+  <div>
+    <section class="card">
+      <h2>1. Students <span class="muted" id="count"></span></h2>
+      <textarea id="names" placeholder="One name per line (or separate with commas)"></textarea>
+      <div class="row">
+        <span class="seg" id="modeSeg">
+          <button data-mode="groups" class="on">Number of groups</button>
+          <button data-mode="size">Students per group</button>
+        </span>
+        <input type="number" id="amount" min="1" value="3" style="width:80px">
+      </div>
+      <div class="row">
+        <button class="primary grow" id="makeBtn">Make random groups</button>
+        <button id="sampleBtn">Sample</button>
+        <button id="clearBtn">Clear</button>
+      </div>
+    </section>
+
+    <section class="card">
+      <h2>2. Groups</h2>
+      <div class="row" style="margin:0 0 10px">
+        <button id="leadersBtn" disabled>🎯 Spin a leader for every group</button>
+        <button id="reshuffleBtn" disabled>Reshuffle</button>
+      </div>
+      <div id="groups" class="groups"><div class="empty" style="grid-column:1/-1">No groups yet.</div></div>
+    </section>
+  </div>
+
+  <!-- RIGHT: wheel -->
+  <div>
+    <section class="card">
+      <h2>3. Wheel</h2>
+      <div class="row" style="margin:0 0 12px">
+        <select id="source" class="grow"></select>
+        <label><input type="checkbox" id="removePicked"> Remove picked</label>
+        <button id="resetPicked">Reset</button>
+      </div>
+      <div class="wheel-wrap">
+        <canvas id="wheel"></canvas>
+        <div class="pointer"></div>
+        <button class="hub" id="spinBtn">SPIN</button>
+      </div>
+      <p class="muted" style="text-align:center;margin:10px 0 0" id="wheelInfo"></p>
+    </section>
+
+    <section class="card">
+      <h2>History <button id="clearHist" style="float:right;padding:2px 8px;font-size:12px">Clear</button></h2>
+      <ol class="history" id="history"></ol>
+      <div class="empty" id="histEmpty">Nothing picked yet.</div>
+    </section>
+  </div>
+</main>
+<footer>Created by Lun Sovathana</footer>
+
+<div class="overlay" id="overlay">
+  <div class="modal">
+    <div class="muted" id="modalLabel">Selected</div>
+    <div class="who" id="modalWho"></div>
+    <div class="sub" id="modalSub"></div>
+    <button class="primary" id="modalOk">OK</button>
+  </div>
+</div>
+
+<script>
+(() => {
+  const COLORS = ['#ef5350','#ff9800','#fbc02d','#66bb6a','#26a69a','#29b6f6','#5c6bc0','#ab47bc','#ec407a','#8d6e63'];
+  const $ = id => document.getElementById(id);
+  const store = {
+    get(k, d) { try { const v = localStorage.getItem(k); return v === null ? d : JSON.parse(v); } catch { return d; } },
+    set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} }
+  };
+
+  let mode = store.get('gw.mode', 'groups');
+  let groups = store.get('gw.groups', []);       // array of arrays of names
+  let leaders = store.get('gw.leaders', {});     // groupIndex -> name
+  let history = store.get('gw.history', []);
+  let source = 'all';                            // 'all' or group index as string
+  const picked = new Set();
+  let rotation = 0, spinning = false, busy = false, leaderRun = false;
+
+  const namesEl = $('names');
+  namesEl.value = store.get('gw.names', '');
+
+  const parseNames = () => {
+    const seen = new Set(), out = [];
+    namesEl.value.split(/[\n,]+/).map(s => s.trim()).filter(Boolean).forEach(n => {
+      const k = n.toLowerCase();
+      if (!seen.has(k)) { seen.add(k); out.push(n); }
+    });
+    return out;
+  };
+  const shuffle = a => {
+    a = a.slice();
+    for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; }
+    return a;
+  };
+  const save = () => {
+    store.set('gw.names', namesEl.value); store.set('gw.mode', mode);
+    store.set('gw.groups', groups); store.set('gw.leaders', leaders); store.set('gw.history', history);
+  };
+
+  /* ---------- groups ---------- */
+  function makeGroups() {
+    const list = shuffle(parseNames());
+    if (!list.length) return;
+    const n = Math.max(1, parseInt($('amount').value) || 1);
+    const count = mode === 'groups' ? Math.min(n, list.length) : Math.ceil(list.length / n);
+    groups = Array.from({ length: count }, () => []);
+    list.forEach((name, i) => groups[i % count].push(name));   // round-robin keeps sizes even
+    leaders = {}; picked.clear();
+    source = 'all';
+    renderAll(); save();
+  }
+
+  function renderGroups() {
+    const box = $('groups');
+    box.innerHTML = '';
+    if (!groups.length) {
+      box.innerHTML = '<div class="empty" style="grid-column:1/-1">No groups yet.</div>';
+      return;
+    }
+    groups.forEach((g, gi) => {
+      const d = document.createElement('div');
+      d.className = 'group' + (source === String(gi) ? ' active' : '');
+      d.style.setProperty('--c', COLORS[gi % COLORS.length]);
+      const h = document.createElement('h3');
+      const t = document.createElement('span'); t.textContent = `Group ${gi + 1} (${g.length})`;
+      const b = document.createElement('button'); b.textContent = '🎡 Spin';
+      b.onclick = () => { setSource(String(gi)); };
+      h.append(t, b);
+      const ul = document.createElement('ul');
+      g.forEach(n => {
+        const li = document.createElement('li');
+        if (leaders[gi] === n) li.className = 'leader';
+        const name = document.createElement('span'); name.textContent = n;
+        const x = document.createElement('button');
+        x.className = 'remove'; x.textContent = '✕'; x.disabled = busy;
+        x.title = 'Remove student'; x.setAttribute('aria-label', `Remove ${n}`);
+        x.onclick = () => removeStudent(gi, n);
+        li.append(name, x);
+        ul.appendChild(li);
+      });
+      d.append(h, ul); box.appendChild(d);
+    });
+  }
+
+  // Remove a student from their group and from the list, so Reshuffle won't bring them back.
+  function removeStudent(gi, name) {
+    if (busy || !confirm(`Remove ${name}?`)) return;
+    const k = name.toLowerCase();
+    namesEl.value = parseNames().filter(n => n.toLowerCase() !== k).join('\n');
+    groups[gi] = groups[gi].filter(n => n !== name);
+    if (leaders[gi] === name) delete leaders[gi];
+    picked.forEach(p => { if (p.endsWith('|' + name)) picked.delete(p); });
+    if (!groups[gi].length) dropGroup(gi);
+    renderAll(); save();
+  }
+
+  // Delete an empty group and shift the later groups' leaders, picks and selection down.
+  function dropGroup(gi) {
+    const shift = i => i > gi ? i - 1 : i;
+    groups.splice(gi, 1);
+    leaders = Object.fromEntries(Object.entries(leaders).map(([i, n]) => [shift(+i), n]));
+    const moved = [...picked].map(p => {
+      const at = p.indexOf('|'), src = p.slice(0, at);
+      if (src === 'all') return p;
+      return shift(+src) + p.slice(at);
+    });
+    picked.clear(); moved.forEach(p => picked.add(p));
+    if (source !== 'all') source = +source === gi ? 'all' : String(shift(+source));
+  }
+
+  /* ---------- wheel ---------- */
+  const canvas = $('wheel'), ctx = canvas.getContext('2d');
+  const currentList = () => {
+    const all = source === 'all' ? parseGroupsOrNames() : (groups[+source] || []);
+    return $('removePicked').checked ? all.filter(n => !picked.has(key(n))) : all;
+  };
+  const parseGroupsOrNames = () => groups.length ? groups.flat() : parseNames();
+  const key = n => source + '|' + n;
+
+  function renderSource() {
+    const sel = $('source');
+    sel.innerHTML = '';
+    const add = (v, t) => { const o = document.createElement('option'); o.value = v; o.textContent = t; sel.appendChild(o); };
+    add('all', `Everyone (${parseGroupsOrNames().length})`);
+    groups.forEach((g, i) => add(String(i), `Group ${i + 1} (${g.length})`));
+    if (source !== 'all' && !groups[+source]) source = 'all';
+    sel.value = source;
+  }
+  function setSource(v) { source = v; renderSource(); renderGroups(); drawWheel(); }
+
+  function drawWheel() {
+    const size = canvas.clientWidth || 480, dpr = window.devicePixelRatio || 1;
+    if (canvas.width !== size * dpr) { canvas.width = canvas.height = size * dpr; }
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    ctx.clearRect(0, 0, size, size);
+    const list = currentList(), cx = size / 2, r = size / 2 - 6;
+    const css = getComputedStyle(document.documentElement);
+    $('wheelInfo').textContent = list.length ? `${list.length} on the wheel` : 'Add students (or reset) to use the wheel';
+    if (!list.length) {
+      ctx.fillStyle = css.getPropertyValue('--line'); ctx.beginPath(); ctx.arc(cx, cx, r, 0, 7); ctx.fill();
+      return;
+    }
+    const seg = Math.PI * 2 / list.length;
+    const groupColor = source === 'all' ? null : COLORS[+source % COLORS.length];
+    list.forEach((name, i) => {
+      const a0 = rotation + i * seg;
+      ctx.beginPath(); ctx.moveTo(cx, cx); ctx.arc(cx, cx, r, a0, a0 + seg); ctx.closePath();
+      ctx.fillStyle = COLORS[(i + (groupColor ? 0 : 0)) % COLORS.length];
+      if (list.length > 1 && i === list.length - 1 && i % COLORS.length === 0) ctx.fillStyle = COLORS[3];
+      ctx.fill();
+      ctx.strokeStyle = 'rgba(255,255,255,.7)'; ctx.lineWidth = 1.5; ctx.stroke();
+      ctx.save(); ctx.translate(cx, cx); ctx.rotate(a0 + seg / 2);
+      ctx.textAlign = 'right'; ctx.textBaseline = 'middle'; ctx.fillStyle = '#fff';
+      const fs = Math.max(11, Math.min(22, r * seg * 0.45, r / 11));
+      ctx.font = `600 ${fs}px system-ui, sans-serif`;
+      ctx.shadowColor = 'rgba(0,0,0,.35)'; ctx.shadowBlur = 2;
+      let label = name; const maxW = r - 56;
+      while (label.length > 1 && ctx.measureText(label).width > maxW) label = label.slice(0, -1);
+      if (label !== name) label += '…';
+      ctx.fillText(label, r - 14, 0);
+      ctx.restore();
+    });
+    ctx.lineWidth = 4; ctx.strokeStyle = css.getPropertyValue('--text'); ctx.beginPath(); ctx.arc(cx, cx, r, 0, 7); ctx.stroke();
+  }
+
+  // Pick the winner first, then animate to land exactly on it.
+  function spin(list) {
+    return new Promise(resolve => {
+      if (spinning || !list.length) return resolve(null);
+      spinning = true; setBusy(true);
+      const idx = Math.floor(Math.random() * list.length), seg = Math.PI * 2 / list.length;
+      const base = -Math.PI / 2 - (idx + 0.15 + Math.random() * 0.7) * seg;
+      const k = Math.ceil((rotation + Math.PI * 2 * 6 - base) / (Math.PI * 2));
+      const from = rotation, to = base + k * Math.PI * 2, dur = 4200, t0 = performance.now();
+      let lastTick = -1;
+      const frame = now => {
+        const t = Math.min(1, (now - t0) / dur), e = 1 - Math.pow(1 - t, 4);
+        rotation = from + (to - from) * e;
+        const tick = Math.floor(rotation / seg);
+        if (tick !== lastTick) { lastTick = tick; beep(); }
+        drawWheel();
+        if (t < 1) requestAnimationFrame(frame);
+        else { spinning = false; setBusy(false); resolve(list[idx]); }
+      };
+      requestAnimationFrame(frame);
+    });
+  }
+
+  let actx;
+  function beep() {
+    try {
+      actx = actx || new (window.AudioContext || window.webkitAudioContext)();
+      const o = actx.createOscillator(), g = actx.createGain();
+      o.frequency.value = 520; g.gain.value = 0.03;
+      o.connect(g); g.connect(actx.destination); o.start(); o.stop(actx.currentTime + 0.025);
+    } catch {}
+  }
+  function setBusy(b) {
+    busy = b || leaderRun;
+    document.querySelectorAll('.group button.remove').forEach(x => x.disabled = busy);
+    ['spinBtn','makeBtn','leadersBtn','reshuffleBtn','source'].forEach(id => $(id).disabled = b || ((id === 'leadersBtn' || id === 'reshuffleBtn') && !groups.length));
+  }
+
+  function srcLabel() { return source === 'all' ? 'Everyone' : `Group ${+source + 1}`; }
+  function record(name, label) {
+    history.unshift({ name, label, time: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) });
+    history = history.slice(0, 100);
+  }
+
+  async function spinOnce() {
+    const list = currentList();
+    const w = await spin(list);
+    if (w === null) return;
+    picked.add(key(w));
+    if (source !== 'all') { leaders[+source] = w; }
+    record(w, srcLabel());
+    renderGroups(); renderHistory(); drawWheel(); save();
+    showModal('Selected', w, srcLabel());
+  }
+
+  async function spinLeaders() {
+    if (!groups.length || spinning) return;
+    const keep = source; leaders = {};
+    leaderRun = true; setBusy(true);
+    const lines = [];
+    for (let gi = 0; gi < groups.length; gi++) {
+      source = String(gi); renderSource(); renderGroups(); drawWheel();
+      await new Promise(r => setTimeout(r, 500));
+      const w = await spin(groups[gi]);
+      leaders[gi] = w; lines.push(`Group ${gi + 1}: ${w}`);
+      record(w, `Group ${gi + 1} leader`); renderGroups(); renderHistory();
+      await new Promise(r => setTimeout(r, 700));
+    }
+    leaderRun = false; setBusy(false);
+    source = keep; renderSource(); renderGroups(); drawWheel(); save();
+    showModal('Leaders', '🎉 Done!', lines.join('  •  '));
+  }
+
+  /* ---------- UI ---------- */
+  function showModal(label, who, sub) {
+    $('modalLabel').textContent = label; $('modalWho').textContent = who; $('modalSub').textContent = sub;
+    $('overlay').classList.add('show');
+  }
+  function renderHistory() {
+    const ol = $('history'); ol.innerHTML = '';
+    history.forEach(h => { const li = document.createElement('li'); li.textContent = `${h.name} — ${h.label} (${h.time})`; ol.appendChild(li); });
+    $('histEmpty').style.display = history.length ? 'none' : '';
+  }
+  function renderAll() {
+    $('count').textContent = `— ${parseNames().length} total`;
+    $('leadersBtn').disabled = $('reshuffleBtn').disabled = !groups.length;
+    renderSource(); renderGroups(); renderHistory(); drawWheel();
+    document.querySelectorAll('#modeSeg button').forEach(b => b.classList.toggle('on', b.dataset.mode === mode));
+  }
+
+  $('modeSeg').onclick = e => {
+    if (!e.target.dataset.mode) return;
+    mode = e.target.dataset.mode; $('amount').value = mode === 'groups' ? 3 : 4; renderAll(); save();
+  };
+  $('makeBtn').onclick = makeGroups;
+  $('reshuffleBtn').onclick = makeGroups;
+  $('spinBtn').onclick = spinOnce;
+  $('leadersBtn').onclick = spinLeaders;
+  $('source').onchange = e => setSource(e.target.value);
+  $('removePicked').onchange = drawWheel;
+  $('resetPicked').onclick = () => { picked.clear(); drawWheel(); };
+  $('clearHist').onclick = () => { history = []; renderHistory(); save(); };
+  $('modalOk').onclick = () => $('overlay').classList.remove('show');
+  $('overlay').onclick = e => { if (e.target.id === 'overlay') $('overlay').classList.remove('show'); };
+  $('clearBtn').onclick = () => { namesEl.value = ''; groups = []; leaders = {}; picked.clear(); source = 'all'; renderAll(); save(); };
+  $('sampleBtn').onclick = () => {
+    namesEl.value = ['Sokha','Dara','Chantha','Vanna','Sreymom','Rith','Bopha','Kosal','Maly','Piseth','Srey Neang','Veasna','Sophea','Rathana','Channary'].join('\n');
+    renderAll(); save();
+  };
+  namesEl.oninput = () => {
+    $('count').textContent = `— ${parseNames().length} total`;
+    if (!groups.length) { renderSource(); drawWheel(); }
+    save();
+  };
+  window.addEventListener('resize', drawWheel);
+  window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change', drawWheel);
+
+  renderAll();
+})();
+</script>
+</body>
+</html>
